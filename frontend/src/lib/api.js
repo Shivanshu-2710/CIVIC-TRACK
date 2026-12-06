@@ -1,6 +1,7 @@
 
 const API_URL = (
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"
+  import.meta.env.VITE_API_URL ||
+  "https://civic-track-apip.onrender.com"
 ).replace(/\/$/, "");
 
 async function request(endpoint, options = {}) {
@@ -25,7 +26,7 @@ async function request(endpoint, options = {}) {
     });
   } catch (error) {
     const networkError = new Error(
-      "Cannot connect to CivicTrack. Check that the backend is running."
+      "Cannot connect to CivicTrack. Check the backend URL and CORS configuration."
     );
     networkError.cause = error;
     throw networkError;
@@ -49,7 +50,6 @@ async function request(endpoint, options = {}) {
     throw error;
   }
 
-  // Critical: return the successful API response.
   return data;
 }
 
@@ -61,10 +61,7 @@ export async function registerUser(userData) {
 }
 
 export async function loginUser(email, password) {
-  const body = new URLSearchParams({
-    username: email,
-    password,
-  });
+  const body = new URLSearchParams({ username: email, password });
 
   const data = await request("/auth/login", {
     method: "POST",
