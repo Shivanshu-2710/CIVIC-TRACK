@@ -5,12 +5,17 @@ const API_URL = (
 ).replace(/\/$/, "");
 
 async function request(endpoint, options = {}) {
-  const token = localStorage.getItem("civictrack_token");
+  const isPublicAuthRoute =
+    endpoint === "/auth/register" || endpoint === "/auth/login";
+
+  const token = isPublicAuthRoute
+    ? null
+    : localStorage.getItem("civictrack_token");
 
   const headers = {
     ...(options.body instanceof FormData
       ? {}
-      : options.body
+      : options.body && !(options.body instanceof URLSearchParams)
         ? { "Content-Type": "application/json" }
         : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -25,16 +30,26 @@ async function request(endpoint, options = {}) {
       headers,
     });
   } catch (error) {
-    const networkError = new Error(
-      "Cannot connect to CivicTrack. Check the backend URL and CORS configuration."
+    console.error("CivicTrack network error:", {
+      url: `${API_URL}${endpoint}`,
+      error,
+    });
+
+    throw new Error(
+      `Request failed. Check your internet connection, backend availability, and browser network errors. (${error.message})`
     );
-    networkError.cause = error;
-    throw networkError;
   }
 
   if (response.status === 204) return null;
 
-  const data = await response.json().catch(() => null);
+  const responseText = await response.text();
+  let data = null;
+
+  try {
+    data = responseText ? JSON.parse(responseText) : null;
+  } catch {
+    data = null;
+  }
 
   if (!response.ok) {
     const detail = data?.detail;
@@ -43,7 +58,7 @@ async function request(endpoint, options = {}) {
       ? detail.map((item) => item.msg).join(", ")
       : typeof detail === "string"
         ? detail
-        : "Something went wrong. Please try again.";
+        : responseText || `Server returned ${response.status}`;
 
     const error = new Error(message);
     error.status = response.status;
@@ -61,7 +76,10 @@ export async function registerUser(userData) {
 }
 
 export async function loginUser(email, password) {
-  const body = new URLSearchParams({ username: email, password });
+  const body = new URLSearchParams({
+    username: email,
+    password,
+  });
 
   const data = await request("/auth/login", {
     method: "POST",
